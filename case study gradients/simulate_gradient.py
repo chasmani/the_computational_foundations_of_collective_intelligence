@@ -60,6 +60,24 @@ class SpatiotemporalField:
         Sigma += np.eye(len(Sigma)) * 1e-6
         return Sigma
 
+    def _detrend_eps(self, eps, x):
+        """Optionally remove a constant or affine component from the noise
+        realisation. detrend=None (the default, used by the simulations)
+        leaves the noise untouched; "affine" subtracts a least-squares plane,
+        which the field-visualisation code uses to produce cleaner thumbnails.
+        """
+        if self.detrend is None:
+            return eps
+        x = np.atleast_2d(x)
+        n = len(eps)
+        if self.detrend == "mean":
+            return eps - eps.mean()
+        if self.detrend == "affine":
+            A = np.c_[np.ones(n), x]  # [1, x, y]
+            beta, *_ = np.linalg.lstsq(A, eps, rcond=None)
+            return eps - A @ beta
+        raise ValueError("detrend must be None, 'mean', or 'affine'")
+
     def sample(self, x, t):
         X = self._construct_design_matrix(x, t)
         Sigma = self._compute_covariance_matrix(x, t)
@@ -70,6 +88,7 @@ class SpatiotemporalField:
             epsilon = L @ u
         except np.linalg.LinAlgError:
             epsilon = np.random.multivariate_normal(np.zeros(X.shape[0]), Sigma)
+        epsilon = self._detrend_eps(epsilon, x)
         return trend + epsilon + 10
 
 
@@ -172,53 +191,3 @@ def run_trials(
         g_int[k]  = result['int']
 
     return {'solo': g_solo, 'agg': g_agg, 'int': g_int}
-
-
-# ==================== Analysis helpers (operate on saved estimates) ====================
-def signed_angle_error(g_hat, true_g=(0.0, 1.0)):
-    """Signed angle (radians) between estimated and true gradient, wrapped to [-pi, pi]."""
-    g_hat = np.asarray(g_hat, dtype=float)
-    if np.allclose(g_hat, 0):
-        return np.pi  # worst-case: estimator failed
-    a0 = np.arctan2(true_g[1], true_g[0])
-    a1 = np.arctan2(g_hat[1],  g_hat[0])
-    return (a1 - a0 + np.pi) % (2 * np.pi) - np.pi
-
-
-def angle_errors_from_estimates(estimates, true_g=(0.0, 1.0)):
-    """Convert per-trial estimate arrays into signed angular errors (radians).
-
-    estimates: dict from run_trials.
-    Returns: dict of strategy -> array of n_trials signed angles.
-    """
-    out = {}
-    for key, arr in estimates.items():
-        out[key] = np.array([signed_angle_error(g, true_g) for g in arr])
-    return out
-
-
-def variance_from_estimates(estimates, true_g=(0.0, 1.0)):
-    """Angular-error variance per strategy, computed from saved per-trial estimates."""
-    angs = angle_errors_from_estimates(estimates, true_g)
-    return {key: float(np.mean(np.square(arr))) for key, arr in angs.items()}
-
-
-if __name__ == "__main__":
-    # Smoke test
-
-
-    for n_samples in range(1,6):
-        print(f"n_samples = {n_samples}")
-
-
-        estimates = run_trials(
-            Rc=10.0, N=30, Ri=1.0, lam=0.01, n_samples=n_samples,
-            noise_std=3.0, meas_std=1.0,
-            n_trials=10000, seed0=1,
-            )
-        var = variance_from_estimates(estimates)
-        print(f"  solo var(angle) = {var['solo']:.4g}")
-        print(f"  agg  var(angle) = {var['agg']:.4g}")
-        print(f"  int  var(angle) = {var['int']:.4g}")
-
-        print("\n\n")

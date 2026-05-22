@@ -16,11 +16,10 @@ import os
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch
 
-from plot_gradient_regime import (
+from regime_gradient import (
     AGG_COLOR,
     LABEL_TO_INT,
     POOL_COLOR,
@@ -30,7 +29,7 @@ from plot_gradient_regime import (
 
 
 # ---------------------------------------------------------------------------
-# Style (matched to plot_case_study_1.py)
+# Style (matched to plot_gradient_main.py)
 # ---------------------------------------------------------------------------
 
 REGION_ALPHA       = 0.75
@@ -45,7 +44,7 @@ BASELINE_C_SAMPLE     = 0.1
 
 
 # ---------------------------------------------------------------------------
-# Regime grid (variant of plot_gradient_regime.regime_grid_from_variance_table
+# Regime grid (variant of regime_gradient.regime_grid_from_variance_table
 # that takes a tunable c_agg / c_int ratio)
 # ---------------------------------------------------------------------------
 

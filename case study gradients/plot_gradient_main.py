@@ -8,12 +8,11 @@
   (c) Information used: optimal n_samples for the winning strategy.
 
 Formatted to match ``case_study_2/plot_case_study_2.py``. Regime panels
-reuse the logic from ``plot_gradient_regime.py``.
+reuse the logic from ``regime_gradient.py``.
 """
 
 from __future__ import annotations
 
-import hashlib
 import os
 
 import matplotlib.pyplot as plt
@@ -22,20 +21,46 @@ import pandas as pd
 from matplotlib.colors import BoundaryNorm, ListedColormap
 from matplotlib.patches import Patch
 
-
-# On-disk cache for raw-CSV slices. Avoids re-streaming the 66M-row sweep
-# every time the figure is rebuilt.
-CACHE_DIR = ".cache_case_study_1"
-
-from plot_gradient_regime import (
+from regime_gradient import (
     AGG_COLOR,
-    LABEL_TO_INT,
     POOL_COLOR,
     SOLO_COLOR,
     load_variance_table,
     regime_grid_from_variance_table,
 )
-from case_study_gradient import generate_field_frame
+from simulate_gradient import SpatiotemporalField
+
+
+def generate_field_frame(
+    noise_std,
+    scale_space,
+    seed=0,
+    grid_res=120,
+    extent=(0, 20, 0, 20),
+    true_g=(0.0, 1.0, 0.0),
+    t=0.0,
+    scale_time=2.0,
+    detrend="affine",
+):
+    """Sample the Gaussian random field on a regular grid for thumbnails.
+
+    Uses the single SpatiotemporalField from simulate_gradient. The figure
+    calls this with detrend=None so the thumbnails show the same field the
+    simulations use; detrend="affine" is available for a cleaner-looking map.
+    """
+    field = SpatiotemporalField(true_gradient=list(true_g),
+                                noise_std=noise_std,
+                                scale_space=scale_space,
+                                scale_time=scale_time,
+                                seed=seed,
+                                detrend=detrend)
+    x_vals = np.linspace(extent[0], extent[1], grid_res)
+    y_vals = np.linspace(extent[2], extent[3], grid_res)
+    xx, yy = np.meshgrid(x_vals, y_vals)
+    coords = np.column_stack([xx.ravel(), yy.ravel()])
+    T_query = np.full((len(coords), 1), t)
+    vals = field.sample(coords, T_query).reshape(grid_res, grid_res)
+    return vals
 
 
 # ---------------------------------------------------------------------------
@@ -58,123 +83,50 @@ def label_panel(ax, label):
 # Top-row panel: angular error vs lambda
 # ---------------------------------------------------------------------------
 
-def _angular_error(gx, gy, true_g=(0.0, 1.0)):
-    """Signed angular error (radians) between estimate (gx, gy) and true_g,
-    wrapped to [-pi, pi]. Vectorised over arrays."""
-    gx = np.asarray(gx, dtype=float)
-    gy = np.asarray(gy, dtype=float)
-    a0 = np.arctan2(true_g[1], true_g[0])
-    a1 = np.arctan2(gy, gx)
-    d = (a1 - a0 + np.pi) % (2 * np.pi) - np.pi
-    # Zero-estimate trials get pi/2 (chance-level magnitude).
-    zero_mask = (gx == 0) & (gy == 0)
-    d = np.where(zero_mask, np.pi / 2, d)
-    return d
+def _load_error_curve_table(summary_csv, N, Rc, Ri, n_samples):
+    """Per-lambda mean |angular error| and its standard error, per strategy.
 
-
-def _slice_cache_path(raw_csv, N, Rc, Ri, n_samples):
-    """Return a deterministic cache path for the requested raw-CSV slice.
-
-    The cache key includes the raw CSV's absolute path AND its mtime+size,
-    so a regenerated/appended raw CSV invalidates old caches automatically.
+    Reads the (N, Rc, Ri, n_samples) slice of the summary CSV and returns
+    dict: strategy -> (lam_array, mae_array, se_array). The mae_* and se_*
+    columns are produced by summarise_gradient_sweep.py.
     """
-    abs_path = os.path.abspath(raw_csv)
-    try:
-        st = os.stat(abs_path)
-        fingerprint = f"{abs_path}|{st.st_mtime_ns}|{st.st_size}"
-    except FileNotFoundError:
-        fingerprint = abs_path
-    key = (
-        f"{fingerprint}|N={N}|Rc={Rc}|Ri={Ri}|n_samples={n_samples}"
-    )
-    digest = hashlib.md5(key.encode()).hexdigest()[:12]
-    fname = f"slice_N{N}_Rc{Rc}_Ri{Ri}_ns{n_samples}_{digest}.pkl"
-    return os.path.join(CACHE_DIR, fname)
-
-
-def _load_raw_slice(raw_csv, N, Rc, Ri, n_samples, chunksize=2_000_000,
-                    use_cache=True):
-    """Stream the raw per-trial CSV and return only the rows matching the
-    requested (N, Rc, Ri, n_samples) slice. Returns a DataFrame.
-
-    A parquet cache (under CACHE_DIR) is keyed by raw-CSV fingerprint and
-    slice parameters, so repeat calls are instant. The cache invalidates
-    automatically when raw_csv's mtime or size changes.
-    """
-    cache_path = _slice_cache_path(raw_csv, N, Rc, Ri, n_samples)
-    if use_cache and os.path.exists(cache_path):
-        try:
-            df = pd.read_pickle(cache_path)
-            print(f"  cache hit -> {cache_path}")
-            return df
-        except Exception as e:
-            print(f"  cache read failed ({e}); falling back to CSV stream.")
-
-    print(f"  streaming raw CSV slice (N={N}, Rc={Rc}, Ri={Ri}, "
-          f"n_samples={n_samples}) -- one-time cost.")
-    pieces = []
-    for chunk in pd.read_csv(raw_csv, chunksize=chunksize):
-        mask = (
-            (chunk["N"] == N)
-            & (chunk["Rc"] == Rc)
-            & (chunk["Ri"] == Ri)
-            & (chunk["n_samples"] == n_samples)
+    df = pd.read_csv(summary_csv)
+    missing = [c for c in ("mae_solo", "se_solo") if c not in df.columns]
+    if missing:
+        raise KeyError(
+            f"Summary CSV '{summary_csv}' is missing columns {missing}. "
+            f"Regenerate it with summarise_gradient_sweep.py."
         )
-        if mask.any():
-            pieces.append(chunk.loc[mask].copy())
-    if not pieces:
+    sl = df[
+        (df["N"] == N) & (df["Rc"] == Rc)
+        & (df["Ri"] == Ri) & (df["n_samples"] == n_samples)
+    ].sort_values("lam")
+    if sl.empty:
         raise ValueError(
-            f"No rows in raw CSV for "
+            f"Summary CSV '{summary_csv}' has no rows for "
             f"(N={N}, Rc={Rc}, Ri={Ri}, n_samples={n_samples})."
         )
-    df = pd.concat(pieces, ignore_index=True)
-    if use_cache:
-        os.makedirs(CACHE_DIR, exist_ok=True)
-        try:
-            df.to_pickle(cache_path)
-            print(f"  cached slice -> {cache_path}")
-        except Exception as e:
-            print(f"  cache write failed ({e}); continuing without cache.")
-    return df
-
-
-def _aggregate_angular_error(slice_df):
-    """Per-lam mean |angular error| + standard error, for each strategy.
-
-    Returns dict: strategy -> (lam_array, mean_array, se_array).
-    """
-    # Compute per-trial absolute angular errors.
-    slice_df = slice_df.copy()
-    for prefix in ("solo", "agg", "int"):
-        slice_df[f"abs_err_{prefix}"] = np.abs(
-            _angular_error(slice_df[f"{prefix}_gx"], slice_df[f"{prefix}_gy"])
-        )
-
-    grouped = slice_df.groupby("lam")
-    lams = np.array(sorted(slice_df["lam"].unique()))
+    lams = sl["lam"].to_numpy()
     out = {}
     for prefix in ("solo", "agg", "int"):
-        col = f"abs_err_{prefix}"
-        mean = grouped[col].mean().reindex(lams).to_numpy()
-        std  = grouped[col].std(ddof=1).reindex(lams).to_numpy()
-        n    = grouped[col].count().reindex(lams).to_numpy()
-        se   = std / np.sqrt(n)
-        out[prefix] = (lams, mean, se)
+        out[prefix] = (lams,
+                       sl[f"mae_{prefix}"].to_numpy(),
+                       sl[f"se_{prefix}"].to_numpy())
     return out
 
 
-def draw_error_curve(ax, raw_csv, N, Rc, Ri, n_samples=4,
+def draw_error_curve(ax, summary_csv, N, Rc, Ri, n_samples=4,
                      ci_z=1.96, smooth_window=15):
     """Mean |angular error| vs lambda for each strategy, with CI bands.
 
-    Loads per-trial estimates from the raw sweep CSV (not the summary),
-    computes per-trial angular errors directly, aggregates per lambda,
-    and shows mean +/- ci_z*SE as a shaded band. A light rolling mean
-    (in log-lambda order) is applied to the central curve to suppress
-    the per-cell MC jitter while keeping the band raw.
+    Reads per-cell mean |angular error| (mae_*) and its standard error (se_*)
+    straight from the summary CSV produced by summarise_gradient_sweep.py -- no pass
+    over the raw per-trial sweep. A light rolling mean (in log-lambda order) is
+    applied to the central curve to suppress per-cell MC jitter while leaving
+    the band at its raw width.
     """
-    raw = _load_raw_slice(raw_csv, N=N, Rc=Rc, Ri=Ri, n_samples=n_samples)
-    agg = _aggregate_angular_error(raw)
+    agg = _load_error_curve_table(summary_csv, N=N, Rc=Rc, Ri=Ri,
+                                  n_samples=n_samples)
 
     spec = (
         ("solo", SOLO_COLOR, "Individual Sampling"),
@@ -229,8 +181,8 @@ def draw_field_thumbnail(ax, lam, noise_std=3.3333333, seed=0,
                          scalebar_label=r"$r_i = 1$"):
     """Render one Gaussian-random-field thumbnail at correlation length lam.
 
-    Matches the styling of case_study_gradient.py: viridis colormap with
-    white contour overlay (alpha 0.28) for the topographic-map look.
+    Uses a viridis colormap with a white contour overlay (alpha 0.28) for
+    the topographic-map look.
     Adds a small white scale bar (default length r_i = 1) at the bottom
     of the panel so the spatial scale is unambiguous.
     """
@@ -352,9 +304,8 @@ def draw_nsamples_panel(ax, n_grid, strategy_grid, lambdas, ratios):
 # Combined figure
 # ---------------------------------------------------------------------------
 
-def plot_case_study_1(
+def plot_gradient_main(
     summary_csv: str = "gradient_sweep_summary.csv",
-    raw_csv: str = "gradient_sweep_.csv",
     save_path: str = "images/case_study_1.pdf",
     Ri: float = 1.0,
     Rc: float = 10.0,
@@ -397,7 +348,7 @@ def plot_case_study_1(
     # Middle row: error curve spans all 4 cols.
     ax_curve = fig.add_subplot(gs[1, :])
     draw_error_curve(
-        ax_curve, raw_csv=raw_csv,
+        ax_curve, summary_csv=summary_csv,
         N=N, Rc=Rc, Ri=Ri, n_samples=error_curve_n_samples,
         smooth_window=error_curve_smooth_window,
     )
@@ -427,4 +378,4 @@ def plot_case_study_1(
 
 
 if __name__ == "__main__":
-    plot_case_study_1()
+    plot_gradient_main()

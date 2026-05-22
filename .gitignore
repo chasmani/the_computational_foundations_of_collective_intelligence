@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Large raw per-trial sweep output (10+ GB; regenerate with sweep_gradient.py).
+# The small per-cell summary (gradient_sweep_summary.csv) IS committed.
+gradient_sweep_.csv
+
+# Legacy on-disk slice cache (no longer produced)
+.cache_case_study_1/

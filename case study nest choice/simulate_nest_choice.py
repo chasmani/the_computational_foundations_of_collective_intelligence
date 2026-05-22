@@ -285,30 +285,6 @@ def analytical_inhibition(
     return float(EU), float(p_correct), float(mean_T_eff)
 
 
-def optimise_a_inhibition(
-    Delta_q: float,
-    c_m: float,
-    cfg: NestChoiceConfig,
-    a_grid: np.ndarray | None = None,
-    use_analytical: bool = True,
-    n_trials: int = 1000,
-    rng: np.random.Generator | None = None,
-) -> Tuple[float, float]:
-    """1D scan over the threshold a, returning (a*, U*)."""
-    if a_grid is None:
-        a_grid = np.geomspace(0.05, 20.0, 60)
-    Us = np.empty(len(a_grid))
-    for i, a in enumerate(a_grid):
-        if use_analytical:
-            Us[i], _, _ = analytical_inhibition(float(a), Delta_q, c_m, cfg)
-        else:
-            Us[i], _, _ = simulate_inhibition(
-                float(a), Delta_q, c_m, cfg, n_trials=n_trials, rng=rng
-            )
-    best = int(np.argmax(Us))
-    return float(a_grid[best]), float(Us[best])
-
-
 def optimise_a_inhibition_scalar(
     Delta_q: float,
     c_m: float,
@@ -476,43 +452,6 @@ def simulate_race(
         mean_time_first_move=mean_tfm,
         p_ever_moved=p_ever_moved,
     )
-
-
-def optimise_theta_race(
-    Delta_q: float,
-    c_m: float,
-    cfg: NestChoiceConfig,
-    theta_grid: np.ndarray | None = None,
-    n_trials: int = 1000,
-    seed: int = 0,
-) -> Tuple[float, float, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """1D scan over theta (constant quality-difference threshold).
-
-    Returns
-    -------
-    theta_star, U_star, Us, n_moves_arr, p_better_arr, tfm_arr
-        Arrays are one entry per theta in ``theta_grid``. ``tfm_arr`` is the
-        mean time-to-first-move (conditional on ever moving) at each theta.
-
-    Uses *common random numbers* across thetas: every theta is evaluated on
-    the same set of noise realisations.
-    """
-    if theta_grid is None:
-        theta_grid = np.geomspace(1e-3, 10.0, 15)
-    Us = np.empty(len(theta_grid))
-    n_moves_arr = np.empty(len(theta_grid))
-    p_better_arr = np.empty(len(theta_grid))
-    tfm_arr = np.empty(len(theta_grid))
-    for i, th in enumerate(theta_grid):
-        rng = np.random.default_rng(seed)
-        trace = simulate_race(float(th), Delta_q, c_m, cfg, n_trials=n_trials, rng=rng)
-        Us[i] = trace.mean_U
-        n_moves_arr[i] = trace.mean_n_moves
-        p_better_arr[i] = trace.p_end_at_better
-        tfm_arr[i] = trace.mean_time_first_move
-    best = int(np.argmax(Us))
-    return (float(theta_grid[best]), float(Us[best]),
-            Us, n_moves_arr, p_better_arr, tfm_arr)
 
 
 def optimise_theta_race_scalar(

@@ -7,7 +7,7 @@ algorithm regime shifts when we vary:
   Row 3: Reference quality q_1   (0.5, 1, 2)
 
 Reads the seven CSVs in ``robustness_data/`` produced by
-``sweep_robustness_cs2.py``. The baseline CSV is reused in the
+``sweep_nest_choice_robustness.py``. The baseline CSV is reused in the
 appropriate column of each row.
 """
 
@@ -26,7 +26,7 @@ from regime_nest_choice import (
     load_sweep,
     make_grids,
 )
-from plot_case_study_2 import COLOR, ALGO_LABEL
+from plot_nest_choice_main import COLOR, ALGO_LABEL
 
 
 # Style.

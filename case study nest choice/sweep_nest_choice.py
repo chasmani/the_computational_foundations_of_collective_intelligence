@@ -1,10 +1,9 @@
-"""High-resolution overnight sweep over (c_m, Delta_q).
+"""High-resolution sweep over (c_m, Delta_q) for the nest-choice case study.
 
-Differences from sweep_nest_choice.py:
-  - 200x200 grid (40,000 cells; ~13x denser than the quick sweep).
+This is the main sweep behind the case-study figure:
+  - 200x200 grid (40,000 cells).
   - Race's theta optimised via scipy.optimize.minimize_scalar with CRN,
     which converges in ~10-15 evaluations versus 25 for a grid scan.
-  - Writes a separate CSV so the quick CSV is preserved for fast iteration.
 
 Estimated runtime on a current laptop: 4-6 hours. Tunable via the constants
 at the top of the file.
@@ -64,7 +63,7 @@ RACE_MAX_MOVES      = 2
 INHIB_BOUNDS = (1e-3, 30.0)
 INHIB_XATOL  = 1e-4
 
-DEFAULT_CSV = "nest_choice_sweep_overnight.csv"
+DEFAULT_CSV = "nest_choice_sweep_overnight_waypoint.csv"
 CHECKPOINT_EVERY = 500       # rows updated per save; smaller = more durable, more io
 
 

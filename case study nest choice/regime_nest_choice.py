@@ -1,6 +1,6 @@
 """Step 6: regime-diagram plot for the nest-choice case study.
 
-Reads ``nest_choice_sweep.csv`` (one row per (c_m, Delta_q) cell) and draws
+Reads ``nest_choice_sweep_overnight_waypoint.csv`` (one row per (c_m, Delta_q) cell) and draws
 a single-panel imshow of the winning algorithm.
 """
 
@@ -15,7 +15,7 @@ from matplotlib.colors import ListedColormap, LogNorm
 from matplotlib.patches import Patch
 
 
-DEFAULT_CSV = "nest_choice_sweep.csv"
+DEFAULT_CSV = "nest_choice_sweep_overnight_waypoint.csv"
 
 # Colour scheme: race = blue (flexible, low-cost moves; rock ants),
 #                inhibition = red (high-cost, consensus-driven; honeybees),

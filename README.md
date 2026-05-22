@@ -39,13 +39,13 @@ python plot_gradient_robustness.py   # robustness grid
 
 ```bash
 cd "case study nest choice"
-python sweep_nests.py         # → main (c_m, Δq) sweep CSV (slow: hours)
-python sweep_robustness_cs2.py    # → robustness_data/*.csv (minutes per variation; resumable)
-python plot_case_study_2.py       # main figure
-python plot_robustness_cs2.py     # robustness grid
+python sweep_nest_choice.py              # → main (c_m, Δq) sweep CSV (slow: hours)
+python sweep_nest_choice_robustness.py   # → robustness_data/*.csv (minutes per variation; resumable)
+python plot_nest_choice_main.py          # main figure
+python plot_nest_choice_robustness.py    # robustness grid
 ```
 
-`sweep_nests.py` is the high-resolution sweep used for the main figure (~4–6 hours on a laptop); `sweep_robustness_cs2.py` runs a baseline plus six one-parameter variations on a coarser grid. Both resume at the cell level. The pre-computed outputs (`nest_choice_sweep_overnight_waypoint.csv` and the CSVs in `robustness_data/`) are committed, so the plotting scripts can be run without re-sweeping.
+`sweep_nest_choice.py` is the high-resolution sweep used for the main figure (~4–6 hours on a laptop); `sweep_nest_choice_robustness.py` runs a baseline plus six one-parameter variations on a coarser grid. Both resume at the cell level. The pre-computed outputs (`nest_choice_sweep_overnight_waypoint.csv` and the CSVs in `robustness_data/`) are committed, so the plotting scripts can be run without re-sweeping.
 
 ## Notes on the simulation models
 

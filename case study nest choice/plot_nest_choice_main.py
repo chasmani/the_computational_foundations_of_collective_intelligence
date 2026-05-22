@@ -19,11 +19,8 @@ from __future__ import annotations
 import os
 
 import matplotlib.pyplot as plt
-import matplotlib.patches as patches
 import numpy as np
-import pandas as pd
-from matplotlib.colors import BoundaryNorm, ListedColormap, LogNorm
-from matplotlib.lines import Line2D
+from matplotlib.colors import BoundaryNorm, ListedColormap
 from matplotlib.patches import Patch
 
 from regime_nest_choice import (
@@ -35,7 +32,7 @@ from regime_nest_choice import (
 
 
 # ---------------------------------------------------------------------------
-# Style (matched to plot_gradient_regime.py)
+# Style (matched to regime_gradient.py)
 # ---------------------------------------------------------------------------
 
 EDGE_GRAY = "#404040"
@@ -216,8 +213,8 @@ def draw_nsamples_panel(ax, c_m_vals, dq_vals, winner_grid, ns_grid,
 # Combined figure
 # ---------------------------------------------------------------------------
 
-def plot_case_study_2(
-    csv_path: str = "nest_choice_sweep_overnight.csv",
+def plot_nest_choice_main(
+    csv_path: str = "nest_choice_sweep_overnight_waypoint.csv",
     save_path: str = "images/case_study_2.pdf",
     show: bool = True,
 ):
@@ -262,4 +259,4 @@ def plot_case_study_2(
 if __name__ == "__main__":
     import sys
     csv = sys.argv[1] if len(sys.argv) > 1 else "nest_choice_sweep_overnight_waypoint.csv"
-    plot_case_study_2(csv_path=csv)
+    plot_nest_choice_main(csv_path=csv)

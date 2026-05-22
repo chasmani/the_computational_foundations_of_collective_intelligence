@@ -7,12 +7,12 @@ colony size N, observation noise sigma, and reference quality q_1.
 Each variation writes its own CSV under ``robustness_data/``. Re-running
 the script skips cells already in the existing CSVs (cell-level resume).
 
-Coarser than ``sweep_overnight.py`` (51x51 grid, 500 race trials per
+Coarser than ``sweep_nest_choice.py`` (51x51 grid, 500 race trials per
 optimisation evaluation, ~5-10 min per variation versus ~hours).
 
 Run::
 
-    python sweep_robustness_cs2.py
+    python sweep_nest_choice_robustness.py
 
 to generate everything.
 """
@@ -36,7 +36,7 @@ from simulate_nest_choice import (
 
 
 # ---------------------------------------------------------------------------
-# Coarse sweep settings (much smaller than sweep_overnight.py)
+# Coarse sweep settings (much smaller than sweep_nest_choice.py)
 # ---------------------------------------------------------------------------
 
 N_CM           = 101
@@ -51,7 +51,7 @@ RACE_MAX_MOVES = 2
 INHIB_BOUNDS   = (1e-3, 30.0)
 INHIB_XATOL    = 1e-4
 
-# Baseline matching sweep_overnight.py.
+# Baseline matching sweep_nest_choice.py.
 BASELINE_CFG_KWARGS = dict(h=100, N=2, sigma=3.0, q1=1.0, c_sample=0.0)
 
 OUT_DIR = "robustness_data"
@@ -63,7 +63,7 @@ CHECKPOINT_EVERY = 100   # rows written between disk flushes
 # ---------------------------------------------------------------------------
 
 def _cell_seed(c_m: float, dq: float, base: int = 0) -> int:
-    """Deterministic per-cell seed, mirroring sweep_overnight.cell_seed."""
+    """Deterministic per-cell seed, mirroring sweep_nest_choice.cell_seed."""
     key = f"{c_m:.10g}|{dq:.10g}|{base}"
     return int(hashlib.md5(key.encode()).hexdigest()[:8], 16)
 
